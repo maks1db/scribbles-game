@@ -43,6 +43,16 @@ export function GuessingScreen({
         )}
       </div>
 
+      {view.diceValue === 'stop' && (
+        <div className="stop-banner reveal-enter" role="status">
+          <span className="stop-dice-face">СТОП</span>
+          <div>
+            <strong>Рисование остановлено</strong>
+            <span>Отгадываем рисунки по порядку финиша.</span>
+          </div>
+        </div>
+      )}
+
       <div
         className={`revealed-grid revealed-${Math.min(view.revealedArtistIds.length, 3)}`}
       >

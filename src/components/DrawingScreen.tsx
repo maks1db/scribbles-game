@@ -10,14 +10,14 @@ interface DrawingScreenProps {
 
 function DiceFace({ value }: { value: GameView['diceValue'] }) {
   if (value === 'stop') return <strong className="dice-stop">СТОП</strong>;
-  const count = value ?? 0;
-  return (
-    <div className={`dice-pips pips-${count}`} aria-label={`На кубике: ${count}`}>
-      {Array.from({ length: count }, (_, index) => (
-        <span key={index} />
-      ))}
-    </div>
-  );
+  if (value === null) {
+    return (
+      <span className="dice-placeholder" aria-hidden="true">
+        ?
+      </span>
+    );
+  }
+  return <span className="dice-blank" aria-hidden="true" />;
 }
 
 export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenProps) {
@@ -113,14 +113,30 @@ export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenP
           {(hasDice || view.diceValue) && (
             <div className="paper-panel dice-panel stage-enter">
               <h2>Специальный кубик</h2>
-              <div className="dice" key={view.diceRolls}>
+              <div
+                className={`dice ${view.diceValue === 'stop' ? 'dice-special' : ''}`}
+                key={view.diceRolls}
+                role="img"
+                aria-label={
+                  view.diceValue === 'stop'
+                    ? 'Грань СТОП'
+                    : view.diceValue === null
+                      ? 'Кубик готов к броску'
+                      : 'Пустая грань'
+                }
+              >
                 <DiceFace value={view.diceValue} />
               </div>
+              <p className="dice-result" aria-live="polite">
+                {view.diceRolls > 0
+                  ? `Бросок ${view.diceRolls}: ${view.diceValue === 'stop' ? 'СТОП' : 'пустая грань'}`
+                  : 'На кубике пять пустых граней и одна грань СТОП.'}
+              </p>
               {hasDice ? (
                 <>
-                  <p>Бросайте, пока не выпадет символ «СТОП».</p>
+                  <p>Рисование остановит только единственная грань «СТОП».</p>
                   <button
-                    className="button button-secondary"
+                    className="button button-primary dice-roll-button"
                     onClick={() => onAction({ type: 'ROLL_DICE' })}
                   >
                     {view.diceRolls ? 'Бросить ещё' : 'Бросить кубик'}
