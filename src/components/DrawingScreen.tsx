@@ -1,0 +1,150 @@
+import type { GameAction, GameView } from '../game/types';
+import { CanvasBoard } from './CanvasBoard';
+
+interface DrawingScreenProps {
+  view: GameView;
+  selfId: string;
+  isHost: boolean;
+  onAction: (action: GameAction) => void;
+}
+
+function DiceFace({ value }: { value: GameView['diceValue'] }) {
+  if (value === 'stop') return <strong className="dice-stop">СТОП</strong>;
+  const count = value ?? 0;
+  return (
+    <div className={`dice-pips pips-${count}`} aria-label={`На кубике: ${count}`}>
+      {Array.from({ length: count }, (_, index) => (
+        <span key={index} />
+      ))}
+    </div>
+  );
+}
+
+export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenProps) {
+  const isGuesser = selfId === view.guesserId;
+  const artists = view.players.filter((player) => player.id !== view.guesserId);
+  const finished = view.finishOrder.includes(selfId);
+  const hasDice = selfId === view.diceHolderId;
+
+  return (
+    <section className="game-stage drawing-stage stage-enter">
+      <div className="drawing-heading">
+        <div>
+          <span className="section-kicker">Этап 2 · Рисование</span>
+          <h1>{isGuesser ? 'Художники рисуют' : 'Рисуйте быстрее!'}</h1>
+        </div>
+        {!isGuesser && view.secretWord && (
+          <div className="secret-inline">
+            Слово: <strong>{view.secretWord}</strong>
+          </div>
+        )}
+      </div>
+
+      <div className="drawing-layout">
+        <div className="drawing-main paper-panel">
+          {isGuesser ? (
+            <div className="guesser-waiting">
+              <div className="closed-canvas" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
+              <h2>Рисунки пока скрыты</h2>
+              <p>
+                Вы увидите их после специального символа на кубике — по одному этапу за
+                раз.
+              </p>
+            </div>
+          ) : (
+            <>
+              <CanvasBoard
+                strokes={view.drawings[selfId] ?? []}
+                locked={finished}
+                label="Ваш холст"
+                onStroke={(stroke) => onAction({ type: 'ADD_STROKE', stroke })}
+                onUndo={() => onAction({ type: 'UNDO_STROKE' })}
+                onClear={() => onAction({ type: 'CLEAR_DRAWING' })}
+              />
+              <div className="drawing-footer">
+                <p>Без букв, цифр и символов. Намёки и подсказки запрещены.</p>
+                <button
+                  className="button button-primary"
+                  disabled={finished}
+                  onClick={() => onAction({ type: 'FINISH_DRAWING' })}
+                >
+                  {finished ? 'Рисунок завершён' : 'Закончил'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        <aside className="drawing-sidebar">
+          <div className="paper-panel race-panel">
+            <h2>Порядок финиша</h2>
+            <div className="artist-progress">
+              {artists.map((artist) => {
+                const position = view.finishOrder.indexOf(artist.id);
+                return (
+                  <div className="artist-progress-row" key={artist.id}>
+                    <span className="progress-name">{artist.name}</span>
+                    <span
+                      className={position >= 0 ? 'progress-done' : 'progress-drawing'}
+                    >
+                      {position >= 0 ? `${position + 1}-й` : 'рисует'}
+                    </span>
+                    {artist.id === view.chipHolderId && (
+                      <span className="award-badge chip-badge">Фишка</span>
+                    )}
+                    {artist.id === view.diceHolderId && (
+                      <span className="award-badge dice-badge">Кубик</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="field-help">
+              {view.players.length === 3
+                ? 'Втроём первый финишировавший сразу получает кубик.'
+                : 'Первый получает фишку, второй — кубик.'}
+            </p>
+          </div>
+
+          {(hasDice || view.diceValue) && (
+            <div className="paper-panel dice-panel stage-enter">
+              <h2>Специальный кубик</h2>
+              <div className="dice" key={view.diceRolls}>
+                <DiceFace value={view.diceValue} />
+              </div>
+              {hasDice ? (
+                <>
+                  <p>Бросайте, пока не выпадет символ «СТОП».</p>
+                  <button
+                    className="button button-secondary"
+                    onClick={() => onAction({ type: 'ROLL_DICE' })}
+                  >
+                    {view.diceRolls ? 'Бросить ещё' : 'Бросить кубик'}
+                  </button>
+                </>
+              ) : (
+                <p>
+                  Кубик бросает{' '}
+                  {view.players.find((p) => p.id === view.diceHolderId)?.name}.
+                </p>
+              )}
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {isHost && (
+        <button
+          className="text-button violation-button"
+          onClick={() => onAction({ type: 'RESTART_ROUND' })}
+        >
+          Нарушение правил: перезапустить раунд с новой карточкой
+        </button>
+      )}
+    </section>
+  );
+}
