@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from 'react';
 import type { GameAction, GameView } from '../game/types';
 import { CanvasBoard } from './CanvasBoard';
+
+const DICE_ROLL_INTERVAL = 1000;
 
 interface DrawingScreenProps {
   view: GameView;
@@ -10,13 +13,6 @@ interface DrawingScreenProps {
 
 function DiceFace({ value }: { value: GameView['diceValue'] }) {
   if (value === 'stop') return <strong className="dice-stop">СТОП</strong>;
-  if (value === null) {
-    return (
-      <span className="dice-placeholder" aria-hidden="true">
-        ?
-      </span>
-    );
-  }
   return <span className="dice-blank" aria-hidden="true" />;
 }
 
@@ -25,6 +21,47 @@ export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenP
   const artists = view.players.filter((player) => player.id !== view.guesserId);
   const finished = view.finishOrder.includes(selfId);
   const hasDice = selfId === view.diceHolderId;
+  const [isRolling, setIsRolling] = useState(false);
+  const [rollCoolingDown, setRollCoolingDown] = useState(false);
+  const previousRollsRef = useRef(view.diceRolls);
+  const animationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (view.diceRolls === previousRollsRef.current) return;
+    previousRollsRef.current = view.diceRolls;
+    setIsRolling(true);
+    if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
+    animationTimerRef.current = setTimeout(
+      () => setIsRolling(false),
+      DICE_ROLL_INTERVAL,
+    );
+  }, [view.diceRolls]);
+
+  useEffect(
+    () => () => {
+      if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+    },
+    [],
+  );
+
+  const rollDice = () => {
+    if (rollCoolingDown) return;
+    setRollCoolingDown(true);
+    setIsRolling(true);
+    if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
+    if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+    animationTimerRef.current = setTimeout(
+      () => setIsRolling(false),
+      DICE_ROLL_INTERVAL,
+    );
+    cooldownTimerRef.current = setTimeout(
+      () => setRollCoolingDown(false),
+      DICE_ROLL_INTERVAL,
+    );
+    onAction({ type: 'ROLL_DICE' });
+  };
 
   return (
     <section className="game-stage drawing-stage stage-enter">
@@ -114,8 +151,7 @@ export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenP
             <div className="paper-panel dice-panel stage-enter">
               <h2>Специальный кубик</h2>
               <div
-                className={`dice ${view.diceValue === 'stop' ? 'dice-special' : ''}`}
-                key={view.diceRolls}
+                className={`dice ${view.diceValue === 'stop' ? 'dice-special' : ''} ${isRolling ? 'dice-rolling' : ''}`}
                 role="img"
                 aria-label={
                   view.diceValue === 'stop'
@@ -134,12 +170,20 @@ export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenP
               </p>
               {hasDice ? (
                 <>
-                  <p>Рисование остановит только единственная грань «СТОП».</p>
+                  <p>
+                    Рисование остановит только единственная грань «СТОП». Между бросками
+                    — пауза 1 секунда.
+                  </p>
                   <button
                     className="button button-primary dice-roll-button"
-                    onClick={() => onAction({ type: 'ROLL_DICE' })}
+                    disabled={rollCoolingDown}
+                    onClick={rollDice}
                   >
-                    {view.diceRolls ? 'Бросить ещё' : 'Бросить кубик'}
+                    {rollCoolingDown
+                      ? 'Кубик вращается…'
+                      : view.diceRolls
+                        ? 'Бросить ещё'
+                        : 'Бросить кубик'}
                   </button>
                 </>
               ) : (

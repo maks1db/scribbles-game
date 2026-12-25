@@ -27,7 +27,7 @@ export function GameScreen({
   onAction,
   onLeave,
 }: GameScreenProps) {
-  const deckSize = view.players.length <= 4 ? 12 : view.players.length * 2;
+  const deckSize = view.players.length * 2;
   const roundNumber = Math.max(1, deckSize - view.deckCount);
 
   return (
@@ -53,9 +53,6 @@ export function GameScreen({
             />
             Звуки
           </label>
-          <button className="text-button" onClick={onLeave}>
-            Выйти
-          </button>
         </div>
       </header>
 

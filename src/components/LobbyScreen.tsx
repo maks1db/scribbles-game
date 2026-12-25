@@ -151,9 +151,7 @@ export function LobbyScreen({
             </button>
           )}
           <div className="mini-rules">
-            <strong>
-              В колоде: {view.players.length <= 4 ? 12 : view.players.length * 2} карт
-            </strong>
+            <strong>В колоде: {view.players.length * 2} карт</strong>
             <span>Без общего таймера — всё решают скорость и кубик.</span>
           </div>
         </aside>

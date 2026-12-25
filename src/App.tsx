@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { GameScreen } from './components/GameScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { MenuScreen } from './components/MenuScreen';
@@ -10,7 +11,19 @@ export default function App() {
   const [sound, setSound] = useStoredSetting('karakuli-sound', true);
   const multiplayer = useMultiplayer();
   const { view, status, selfId } = multiplayer;
+  const gameInProgress =
+    view !== null && view.phase !== 'lobby' && view.phase !== 'gameOver';
   useGameSounds(view, sound);
+
+  useEffect(() => {
+    if (!gameInProgress) return;
+    const warnAboutUnsavedGame = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnAboutUnsavedGame);
+    return () => window.removeEventListener('beforeunload', warnAboutUnsavedGame);
+  }, [gameInProgress]);
 
   return (
     <>

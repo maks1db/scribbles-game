@@ -45,7 +45,7 @@ export function deckSizeForPlayers(playerCount: number): number {
   if (playerCount < 3) {
     throw new Error('Для партии нужно минимум 3 игрока');
   }
-  return playerCount <= 4 ? 12 : playerCount * 2;
+  return playerCount * 2;
 }
 
 export function shuffleDeck(random: RandomSource = Math.random): Card[] {
