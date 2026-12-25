@@ -1,4 +1,4 @@
-import { joinRoom, selfId } from '@trystero-p2p/torrent';
+import { joinRoom, selfId } from '@trystero-p2p/nostr';
 import type { GameAction, GameView } from '../game/types';
 
 export type JoinErrorCode = 'not-found' | 'started' | 'network';
@@ -30,10 +30,6 @@ export function createTrysteroTransport(
   const room = joinRoom(
     {
       appId: 'skorostnie-karakuli-web-v2',
-      relayConfig: {
-        urls: ['wss://tracker.webtorrent.dev'],
-        redundancy: 1,
-      },
     },
     `karakuli-${roomCode}`,
     {
