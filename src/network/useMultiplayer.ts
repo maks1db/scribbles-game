@@ -44,6 +44,7 @@ export function useMultiplayer() {
   const processedActionsRef = useRef<Set<string>>(new Set());
   const joinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const joinFailureRef = useRef<'ice' | 'signalling' | null>(null);
 
   const clearTimers = useCallback(() => {
     if (joinTimerRef.current) clearTimeout(joinTimerRef.current);
@@ -76,6 +77,7 @@ export function useMultiplayer() {
       hostStateRef.current = null;
       hostIdRef.current = null;
       viewRef.current = null;
+      joinFailureRef.current = null;
       processedActionsRef.current.clear();
       clearTimers();
       setView(null);
@@ -186,6 +188,7 @@ export function useMultiplayer() {
         if (message.view.revision < (viewRef.current?.revision ?? -1)) return;
         hostIdRef.current = peerId;
         viewRef.current = message.view;
+        joinFailureRef.current = null;
         setView(message.view);
         setStatus('connected');
         setError(null);
@@ -265,8 +268,12 @@ export function useMultiplayer() {
       setNotice(null);
       setConnectionIssue(null);
       try {
-        const transport = createTrysteroTransport(code, () => {
-          setNotice(joinErrorMessages.network);
+        const transport = createTrysteroTransport(code, (kind) => {
+          setNotice(
+            kind === 'ice'
+              ? 'Игрок найден, но WebRTC-соединение с ним не установлено.'
+              : joinErrorMessages.network,
+          );
         });
         transportRef.current = transport;
         hostIdRef.current = transport.selfId;
@@ -299,6 +306,7 @@ export function useMultiplayer() {
       hostStateRef.current = null;
       hostIdRef.current = null;
       viewRef.current = null;
+      joinFailureRef.current = null;
       clearTimers();
       setIsHost(false);
       setView(null);
@@ -307,14 +315,26 @@ export function useMultiplayer() {
       setConnectionIssue(null);
       setStatus('joining');
       try {
-        const transport = createTrysteroTransport(code, () => {
-          if (!viewRef.current) leaveToMenu(joinErrorMessages.network);
+        const transport = createTrysteroTransport(code, (kind) => {
+          if (viewRef.current) return;
+          joinFailureRef.current = kind;
+          if (kind === 'ice') {
+            setNotice('WebRTC ещё не установлен. Повторяем попытку соединения…');
+          } else {
+            leaveToMenu(joinErrorMessages.network);
+          }
         });
         transportRef.current = transport;
         attachTransport(transport, false, playerName);
         joinTimerRef.current = setTimeout(() => {
-          if (!viewRef.current) leaveToMenu(joinErrorMessages['not-found']);
-        }, 15000);
+          if (!viewRef.current) {
+            leaveToMenu(
+              joinFailureRef.current === 'ice'
+                ? 'Комната найдена, но установить WebRTC-соединение не удалось. Проверьте ограничения сети и повторите попытку.'
+                : joinErrorMessages['not-found'],
+            );
+          }
+        }, 60000);
       } catch {
         leaveToMenu(joinErrorMessages.network);
       }

@@ -1,4 +1,4 @@
-import { joinRoom, selfId } from 'trystero/torrent';
+import { joinRoom, selfId } from '@trystero-p2p/torrent';
 import type { GameAction, GameView } from '../game/types';
 
 export type JoinErrorCode = 'not-found' | 'started' | 'network';
@@ -21,45 +21,51 @@ export interface GameTransport {
   leave: () => void;
 }
 
+export type ConnectionErrorKind = 'ice' | 'signalling';
+
 export function createTrysteroTransport(
   roomCode: string,
-  onSignallingError: () => void,
+  onConnectionError: (kind: ConnectionErrorKind) => void,
 ): GameTransport {
-  const joinWithError = joinRoom as unknown as (
-    config: Parameters<typeof joinRoom>[0],
-    roomId: string,
-    onError: () => void,
-  ) => ReturnType<typeof joinRoom>;
-  const room = joinWithError(
+  const room = joinRoom(
     {
-      appId: 'skorostnie-karakuli-web-v1',
-      relayUrls: ['wss://tracker.webtorrent.dev'],
-      relayRedundancy: 1,
+      appId: 'skorostnie-karakuli-web-v2',
+      relayConfig: {
+        urls: ['wss://tracker.webtorrent.dev'],
+        redundancy: 1,
+      },
     },
     `karakuli-${roomCode}`,
-    onSignallingError,
+    {
+      onJoinError: (details) => {
+        console.error(`Trystero: ${details.error}`);
+        onConnectionError(
+          details.error.startsWith('could not connect to peer') ? 'ice' : 'signalling',
+        );
+      },
+    },
   );
-  const [sendMessage, receiveMessage] = room.makeAction('karakuli');
+  const messageAction = room.makeAction('karakuli');
 
   return {
     selfId,
     send(message, target) {
-      const payload = message as Parameters<typeof sendMessage>[0];
-      void sendMessage(payload, target).catch(() => undefined);
+      const payload = message as Parameters<typeof messageAction.send>[0];
+      void messageAction.send(payload, { target }).catch(() => undefined);
     },
     ping(peerId) {
       return room.ping(peerId);
     },
     onMessage(callback) {
-      receiveMessage((data, peerId) => {
+      messageAction.onMessage = (data, { peerId }) => {
         callback(data as NetworkMessage, peerId);
-      });
+      };
     },
     onPeerJoin(callback) {
-      room.onPeerJoin(callback);
+      room.onPeerJoin = callback;
     },
     onPeerLeave(callback) {
-      room.onPeerLeave(callback);
+      room.onPeerLeave = callback;
     },
     leave() {
       void room.leave().catch(() => undefined);
