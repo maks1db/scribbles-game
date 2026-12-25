@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { GameView } from '../game/types';
+import { RoomChat } from './RoomChat';
 
 interface LobbyScreenProps {
   view: GameView;
@@ -7,6 +8,7 @@ interface LobbyScreenProps {
   selfId: string;
   onUpdate: (firstGuesserId: string, childMode: boolean) => void;
   onStart: () => void;
+  onSendChat: (text: string) => void;
   onLeave: () => void;
   sound: boolean;
   onSoundChange: (enabled: boolean) => void;
@@ -18,6 +20,7 @@ export function LobbyScreen({
   selfId,
   onUpdate,
   onStart,
+  onSendChat,
   onLeave,
   sound,
   onSoundChange,
@@ -97,6 +100,8 @@ export function LobbyScreen({
           {view.players.length < 3 && (
             <p className="waiting-note">Для старта ждём ещё игроков. Минимум — трое.</p>
           )}
+
+          <RoomChat messages={view.chatMessages} selfId={selfId} onSend={onSendChat} />
         </section>
 
         <aside className="paper-panel lobby-settings stage-enter">

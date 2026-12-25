@@ -49,6 +49,9 @@ export default function App() {
                 childMode: view.childMode,
               })
             }
+            onSendChat={(text) =>
+              multiplayer.sendAction({ type: 'SEND_CHAT_MESSAGE', text })
+            }
             onLeave={multiplayer.leaveRoom}
           />
         ) : (

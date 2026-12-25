@@ -22,6 +22,7 @@ export function createLobbyState(roomCode: string, host: Player): GameState {
     guesserId: host.id,
     verifierId: host.id,
     childMode: false,
+    chatMessages: [],
     deck: [],
     currentCard: null,
     selectedNumber: null,
@@ -246,6 +247,24 @@ export function reduceGame(
       return accepted(state, {
         initialGuesserId: action.firstGuesserId,
         childMode: action.childMode,
+      });
+    }
+    case 'SEND_CHAT_MESSAGE': {
+      const text = action.text.trim();
+      const player = state.players.find((entry) => entry.id === playerId);
+      if (!player) return rejected(state, 'Игрок не найден');
+      if (!text) return rejected(state, 'Введите сообщение');
+      if (text.length > 300) {
+        return rejected(state, 'Сообщение должно быть не длиннее 300 символов');
+      }
+      const message = {
+        id: `chat-${state.revision + 1}`,
+        playerId,
+        playerName: player.name,
+        text,
+      };
+      return accepted(state, {
+        chatMessages: [...state.chatMessages, message].slice(-100),
       });
     }
     case 'START_GAME': {

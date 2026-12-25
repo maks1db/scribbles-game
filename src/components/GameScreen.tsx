@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import type { GameAction, GameView } from '../game/types';
 import { ChoosingScreen } from './ChoosingScreen';
 import { DrawingScreen } from './DrawingScreen';
 import { GameOverScreen } from './GameOverScreen';
 import { GuessingScreen } from './GuessingScreen';
 import { RoundEndScreen } from './RoundEndScreen';
+import { RoomChat } from './RoomChat';
 import { Scoreboard } from './Scoreboard';
 
 interface GameScreenProps {
@@ -27,6 +29,7 @@ export function GameScreen({
   onAction,
   onLeave,
 }: GameScreenProps) {
+  const [chatOpen, setChatOpen] = useState(false);
   const deckSize = view.players.length * 2;
   const roundNumber = Math.max(1, deckSize - view.deckCount);
 
@@ -45,6 +48,14 @@ export function GameScreen({
           )}
         </div>
         <div className="game-header-actions">
+          <button
+            className="text-button"
+            aria-expanded={chatOpen}
+            aria-controls="game-room-chat"
+            onClick={() => setChatOpen((open) => !open)}
+          >
+            Чат
+          </button>
           <label className="sound-toggle">
             <input
               type="checkbox"
@@ -55,6 +66,19 @@ export function GameScreen({
           </label>
         </div>
       </header>
+
+      {chatOpen && (
+        <div className="game-chat-popover paper-panel stage-enter" id="game-room-chat">
+          <RoomChat
+            messages={view.chatMessages}
+            selfId={selfId}
+            onSend={(text) => onAction({ type: 'SEND_CHAT_MESSAGE', text })}
+            compact
+            autoFocus
+            onClose={() => setChatOpen(false)}
+          />
+        </div>
+      )}
 
       <Scoreboard
         players={view.players}

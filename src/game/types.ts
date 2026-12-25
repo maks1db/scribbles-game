@@ -27,6 +27,13 @@ export interface Stroke {
 
 export type DiceFace = 1 | 2 | 3 | 4 | 5 | 'stop';
 
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  playerName: string;
+  text: string;
+}
+
 export interface GuessRecord {
   attempt: number;
   text: string;
@@ -51,6 +58,7 @@ export interface GameState {
   guesserId: string;
   verifierId: string;
   childMode: boolean;
+  chatMessages: ChatMessage[];
   deck: Card[];
   currentCard: Card | null;
   selectedNumber: number | null;
@@ -80,6 +88,7 @@ export type GameAction =
       firstGuesserId: string;
       childMode: boolean;
     }
+  | { type: 'SEND_CHAT_MESSAGE'; text: string }
   | { type: 'START_GAME'; firstGuesserId: string; childMode: boolean }
   | { type: 'SELECT_WORD'; number: number }
   | { type: 'BEGIN_DRAWING' }
