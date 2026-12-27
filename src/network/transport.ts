@@ -30,6 +30,14 @@ export function createTrysteroTransport(
   const room = joinRoom(
     {
       appId: 'skorostnie-karakuli-web-v2',
+      relayConfig: {
+        urls: [
+          'wss://relay.damus.io',
+          'wss://relay.primal.net',
+          'wss://nostr.oxtr.dev',
+          'wss://relay.nostr.net',
+        ],
+      },
     },
     `karakuli-${roomCode}`,
     {
