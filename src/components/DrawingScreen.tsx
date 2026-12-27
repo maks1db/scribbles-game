@@ -3,6 +3,14 @@ import type { GameAction, GameView } from '../game/types';
 import { CanvasBoard } from './CanvasBoard';
 
 const DICE_ROLL_INTERVAL = 1000;
+const diceFaces = [
+  { value: 1, position: 'front' },
+  { value: 2, position: 'back' },
+  { value: 3, position: 'right' },
+  { value: 4, position: 'left' },
+  { value: 5, position: 'top' },
+  { value: 'stop', position: 'bottom' },
+] as const;
 
 interface DrawingScreenProps {
   view: GameView;
@@ -21,6 +29,8 @@ export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenP
   const artists = view.players.filter((player) => player.id !== view.guesserId);
   const finished = view.finishOrder.includes(selfId);
   const hasDice = selfId === view.diceHolderId;
+  const diceHolderName =
+    view.players.find((player) => player.id === view.diceHolderId)?.name ?? 'Игрок';
   const [isRolling, setIsRolling] = useState(false);
   const [rollCoolingDown, setRollCoolingDown] = useState(false);
   const previousRollsRef = useRef(view.diceRolls);
@@ -104,13 +114,24 @@ export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenP
               />
               <div className="drawing-footer">
                 <p>Без букв, цифр и символов. Намёки и подсказки запрещены.</p>
-                <button
-                  className="button button-primary"
-                  disabled={finished}
-                  onClick={() => onAction({ type: 'FINISH_DRAWING' })}
-                >
-                  {finished ? 'Рисунок завершён' : 'Закончил'}
-                </button>
+                {view.diceRolls > 0 && !hasDice ? (
+                  <p className="dice-hurry" role="status">
+                    <strong>{diceHolderName} начал бросать кубик!</strong>
+                    <span>
+                      {finished
+                        ? 'Ваш рисунок завершён. Остальным нужно поторапливаться.'
+                        : 'Поторапливайтесь! Грань «СТОП» завершит рисование.'}
+                    </span>
+                  </p>
+                ) : (
+                  <button
+                    className="button button-primary"
+                    disabled={finished}
+                    onClick={() => onAction({ type: 'FINISH_DRAWING' })}
+                  >
+                    {finished ? 'Рисунок завершён' : 'Закончил'}
+                  </button>
+                )}
               </div>
             </>
           )}
@@ -151,7 +172,7 @@ export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenP
             <div className="paper-panel dice-panel stage-enter">
               <h2>Специальный кубик</h2>
               <div
-                className={`dice ${view.diceValue === 'stop' ? 'dice-special' : ''} ${isRolling ? 'dice-rolling' : ''}`}
+                className="dice-scene"
                 role="img"
                 aria-label={
                   view.diceValue === 'stop'
@@ -161,7 +182,18 @@ export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenP
                       : 'Пустая грань'
                 }
               >
-                <DiceFace value={view.diceValue} />
+                <div
+                  className={`dice dice-result-${view.diceValue ?? 'ready'} ${isRolling ? 'dice-rolling' : ''}`}
+                >
+                  {diceFaces.map(({ value, position }) => (
+                    <div
+                      className={`dice-face dice-face-${position} ${value === 'stop' ? 'dice-face-stop' : ''}`}
+                      key={position}
+                    >
+                      <DiceFace value={value} />
+                    </div>
+                  ))}
+                </div>
               </div>
               <p className="dice-result" aria-live="polite">
                 {view.diceRolls > 0
@@ -187,10 +219,7 @@ export function DrawingScreen({ view, selfId, isHost, onAction }: DrawingScreenP
                   </button>
                 </>
               ) : (
-                <p>
-                  Кубик бросает{' '}
-                  {view.players.find((p) => p.id === view.diceHolderId)?.name}.
-                </p>
+                <p>Кубик бросает {diceHolderName}.</p>
               )}
             </div>
           )}
