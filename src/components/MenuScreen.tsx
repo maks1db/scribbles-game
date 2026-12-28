@@ -104,12 +104,10 @@ export function MenuScreen({
         <details className="server-settings">
           <summary>Свой сервачок</summary>
           <div className="server-settings-body">
-            <label className="field-label" htmlFor="custom-relay">
-              Адрес Nostr-релея
-            </label>
             <input
               id="custom-relay"
               className="text-input"
+              aria-label="Адрес своего сервачка"
               type="url"
               inputMode="url"
               autoComplete="off"
