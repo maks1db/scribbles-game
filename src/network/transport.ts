@@ -23,20 +23,46 @@ export interface GameTransport {
 
 export type ConnectionErrorKind = 'ice' | 'signalling';
 
+const publicRelayUrls = [
+  'wss://relay.damus.io',
+  'wss://relay.primal.net',
+  'wss://nostr.oxtr.dev',
+  'wss://relay.nostr.net',
+];
+
+export function normalizeCustomRelayUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (trimmed.includes('://') && !trimmed.toLowerCase().startsWith('wss://')) {
+    return null;
+  }
+
+  try {
+    const url = new URL(
+      trimmed.toLowerCase().startsWith('wss://') ? trimmed : `wss://${trimmed}`,
+    );
+    if (url.protocol !== 'wss:' || !url.hostname || url.username || url.password) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function createTrysteroTransport(
   roomCode: string,
   onConnectionError: (kind: ConnectionErrorKind) => void,
+  customRelayUrl = '',
 ): GameTransport {
+  const relayUrls = customRelayUrl
+    ? [customRelayUrl, ...publicRelayUrls]
+    : [...publicRelayUrls];
   const room = joinRoom(
     {
       appId: 'skorostnie-karakuli-web-v2',
       relayConfig: {
-        urls: [
-          'wss://relay.damus.io',
-          'wss://relay.primal.net',
-          'wss://nostr.oxtr.dev',
-          'wss://relay.nostr.net',
-        ],
+        urls: relayUrls,
       },
     },
     `karakuli-${roomCode}`,

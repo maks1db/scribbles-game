@@ -10,6 +10,7 @@ import type { GameAction, GameState, GameView } from '../game/types';
 import {
   createRoomCode,
   createTrysteroTransport,
+  normalizeCustomRelayUrl,
   normalizeRoomCode,
 } from './transport';
 import type { GameTransport, NetworkMessage } from './transport';
@@ -27,7 +28,8 @@ const hostOnlyActions = new Set<GameAction['type']>([
 const joinErrorMessages = {
   'not-found': 'Комната не найдена. Проверьте код и доступность сети.',
   started: 'Партия уже началась. Подключиться к ней нельзя.',
-  network: 'Публичный signalling-сервис недоступен. Попробуйте позже.',
+  network:
+    'Signalling-сервис недоступен. Проверьте адрес сервера или попробуйте позже.',
 } as const;
 
 export function useMultiplayer() {
@@ -260,7 +262,14 @@ export function useMultiplayer() {
   );
 
   const createRoom = useCallback(
-    (playerName: string) => {
+    (playerName: string, customRelayUrl: string) => {
+      const relayUrl = normalizeCustomRelayUrl(customRelayUrl);
+      if (relayUrl === null) {
+        leaveToMenu(
+          'Некорректный адрес своего сервачка. Используйте защищённый адрес wss://',
+        );
+        return;
+      }
       transportRef.current?.leave();
       clearTimers();
       const code = createRoomCode();
@@ -268,13 +277,17 @@ export function useMultiplayer() {
       setNotice(null);
       setConnectionIssue(null);
       try {
-        const transport = createTrysteroTransport(code, (kind) => {
-          setNotice(
-            kind === 'ice'
-              ? 'Игрок найден, но WebRTC-соединение с ним не установлено.'
-              : joinErrorMessages.network,
-          );
-        });
+        const transport = createTrysteroTransport(
+          code,
+          (kind) => {
+            setNotice(
+              kind === 'ice'
+                ? 'Игрок найден, но WebRTC-соединение с ним не установлено.'
+                : joinErrorMessages.network,
+            );
+          },
+          relayUrl,
+        );
         transportRef.current = transport;
         hostIdRef.current = transport.selfId;
         hostStateRef.current = createLobbyState(code, {
@@ -295,11 +308,18 @@ export function useMultiplayer() {
   );
 
   const joinRoom = useCallback(
-    (playerName: string, roomCode: string) => {
+    (playerName: string, roomCode: string, customRelayUrl: string) => {
       const code = normalizeRoomCode(roomCode);
       if (code.length < 4) {
         setError('Введите код комнаты из 4–5 символов');
         setStatus('error');
+        return;
+      }
+      const relayUrl = normalizeCustomRelayUrl(customRelayUrl);
+      if (relayUrl === null) {
+        leaveToMenu(
+          'Некорректный адрес своего сервачка. Используйте защищённый адрес wss://',
+        );
         return;
       }
       transportRef.current?.leave();
@@ -315,15 +335,19 @@ export function useMultiplayer() {
       setConnectionIssue(null);
       setStatus('joining');
       try {
-        const transport = createTrysteroTransport(code, (kind) => {
-          if (viewRef.current) return;
-          joinFailureRef.current = kind;
-          if (kind === 'ice') {
-            setNotice('WebRTC ещё не установлен. Повторяем попытку соединения…');
-          } else {
-            leaveToMenu(joinErrorMessages.network);
-          }
-        });
+        const transport = createTrysteroTransport(
+          code,
+          (kind) => {
+            if (viewRef.current) return;
+            joinFailureRef.current = kind;
+            if (kind === 'ice') {
+              setNotice('WebRTC ещё не установлен. Повторяем попытку соединения…');
+            } else {
+              leaveToMenu(joinErrorMessages.network);
+            }
+          },
+          relayUrl,
+        );
         transportRef.current = transport;
         attachTransport(transport, false, playerName);
         joinTimerRef.current = setTimeout(() => {

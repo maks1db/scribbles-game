@@ -9,6 +9,7 @@ import { useMultiplayer } from './network/useMultiplayer';
 export default function App() {
   const [name, setName] = useStoredSetting('karakuli-player-name', '');
   const [sound, setSound] = useStoredSetting('karakuli-sound', true);
+  const [relayUrl, setRelayUrl] = useStoredSetting('karakuli-custom-relay', '');
   const multiplayer = useMultiplayer();
   const { view, status, selfId } = multiplayer;
   const gameInProgress =
@@ -72,6 +73,8 @@ export default function App() {
           onNameChange={setName}
           sound={sound}
           onSoundChange={setSound}
+          relayUrl={relayUrl}
+          onRelayUrlChange={setRelayUrl}
           joining={status === 'joining'}
           error={multiplayer.error}
           onClearError={multiplayer.clearError}

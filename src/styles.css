@@ -359,6 +359,34 @@ p {
   letter-spacing: 0.16em;
 }
 
+.server-settings {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 2px dashed #c7bfaf;
+}
+
+.server-settings summary {
+  width: fit-content;
+  color: var(--purple-dark);
+  font-weight: 900;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.server-settings-body {
+  padding-top: 16px;
+}
+
+.server-settings .text-input {
+  font-size: 0.88rem;
+}
+
+.server-settings .field-help {
+  margin: 8px 0 0;
+}
+
 .menu-links {
   display: flex;
   align-items: center;

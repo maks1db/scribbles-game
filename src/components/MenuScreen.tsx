@@ -6,11 +6,13 @@ interface MenuScreenProps {
   onNameChange: (name: string) => void;
   sound: boolean;
   onSoundChange: (enabled: boolean) => void;
+  relayUrl: string;
+  onRelayUrlChange: (url: string) => void;
   joining: boolean;
   error: string | null;
   onClearError: () => void;
-  onCreate: (name: string) => void;
-  onJoin: (name: string, code: string) => void;
+  onCreate: (name: string, relayUrl: string) => void;
+  onJoin: (name: string, code: string, relayUrl: string) => void;
   onCancel: () => void;
 }
 
@@ -19,6 +21,8 @@ export function MenuScreen({
   onNameChange,
   sound,
   onSoundChange,
+  relayUrl,
+  onRelayUrlChange,
   joining,
   error,
   onClearError,
@@ -67,7 +71,7 @@ export function MenuScreen({
           <button
             className="button button-primary button-large"
             disabled={!validName || joining}
-            onClick={() => onCreate(name.trim())}
+            onClick={() => onCreate(name.trim(), relayUrl)}
           >
             Создать комнату
           </button>
@@ -83,19 +87,44 @@ export function MenuScreen({
               onChange={(event) => setCode(normalizeRoomCode(event.target.value))}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && validName && code.length >= 4) {
-                  onJoin(name.trim(), code);
+                  onJoin(name.trim(), code, relayUrl);
                 }
               }}
             />
             <button
               className="button button-secondary"
               disabled={!validName || code.length < 4 || joining}
-              onClick={() => onJoin(name.trim(), code)}
+              onClick={() => onJoin(name.trim(), code, relayUrl)}
             >
               Войти по коду
             </button>
           </div>
         </div>
+
+        <details className="server-settings">
+          <summary>Свой сервачок</summary>
+          <div className="server-settings-body">
+            <label className="field-label" htmlFor="custom-relay">
+              Адрес Nostr-релея
+            </label>
+            <input
+              id="custom-relay"
+              className="text-input"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={relayUrl}
+              placeholder="wss://relay.example:8448"
+              onChange={(event) => onRelayUrlChange(event.target.value)}
+            />
+            <p className="field-help">
+              Необязательно. У всех участников должен быть одинаковый адрес. Если поле
+              пустое, используются публичные релеи.
+            </p>
+          </div>
+        </details>
 
         <div className="menu-links">
           <button className="text-button" onClick={() => setRulesOpen(true)}>
@@ -121,7 +150,7 @@ export function MenuScreen({
           <section className="paper-modal connecting-modal" role="status">
             <div className="pencil-loader" aria-hidden="true" />
             <h2>Подключаемся к комнате {code}</h2>
-            <p>Ищем хоста через публичную сеть и устанавливаем P2P-соединение.</p>
+            <p>Ищем хоста через сеть Nostr и устанавливаем P2P-соединение.</p>
             <button className="button button-quiet" onClick={onCancel}>
               Отменить
             </button>
