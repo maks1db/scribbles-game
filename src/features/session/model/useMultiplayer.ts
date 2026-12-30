@@ -43,6 +43,7 @@ export function useMultiplayer() {
   const joinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const joinFailureRef = useRef<'ice' | 'signalling' | null>(null);
+  const connectionAttemptRef = useRef(0);
 
   const clearTimers = useCallback(() => {
     if (joinTimerRef.current) clearTimeout(joinTimerRef.current);
@@ -70,6 +71,7 @@ export function useMultiplayer() {
 
   const leaveToMenu = useCallback(
     (message?: string) => {
+      connectionAttemptRef.current += 1;
       transportRef.current?.leave();
       transportRef.current = null;
       hostStateRef.current = null;
@@ -258,7 +260,7 @@ export function useMultiplayer() {
   );
 
   const createRoom = useCallback(
-    (playerName: string, customRelayUrl: string) => {
+    async (playerName: string, customRelayUrl: string) => {
       const relayUrl = normalizeCustomRelayUrl(customRelayUrl);
       if (relayUrl === null) {
         leaveToMenu(
@@ -266,14 +268,16 @@ export function useMultiplayer() {
         );
         return;
       }
+      const attempt = ++connectionAttemptRef.current;
       transportRef.current?.leave();
       clearTimers();
       const code = createRoomCode();
       setError(null);
       setNotice(null);
       setConnectionIssue(null);
+      setStatus('joining');
       try {
-        const transport = createTrysteroTransport(
+        const transport = await createTrysteroTransport(
           code,
           (kind) => {
             setNotice(
@@ -284,6 +288,10 @@ export function useMultiplayer() {
           },
           relayUrl,
         );
+        if (connectionAttemptRef.current !== attempt) {
+          transport.leave();
+          return;
+        }
         transportRef.current = transport;
         hostIdRef.current = transport.selfId;
         hostStateRef.current = createLobbyState(code, {
@@ -297,14 +305,16 @@ export function useMultiplayer() {
         attachTransport(transport, true, playerName);
         publish();
       } catch {
-        leaveToMenu(joinErrorMessages.network);
+        if (connectionAttemptRef.current === attempt) {
+          leaveToMenu(joinErrorMessages.network);
+        }
       }
     },
     [attachTransport, clearTimers, leaveToMenu, publish],
   );
 
   const joinRoom = useCallback(
-    (playerName: string, roomCode: string, customRelayUrl: string) => {
+    async (playerName: string, roomCode: string, customRelayUrl: string) => {
       const code = normalizeRoomCode(roomCode);
       if (code.length < 4) {
         setError('Введите код комнаты из 4–5 символов');
@@ -318,6 +328,7 @@ export function useMultiplayer() {
         );
         return;
       }
+      const attempt = ++connectionAttemptRef.current;
       transportRef.current?.leave();
       hostStateRef.current = null;
       hostIdRef.current = null;
@@ -331,7 +342,7 @@ export function useMultiplayer() {
       setConnectionIssue(null);
       setStatus('joining');
       try {
-        const transport = createTrysteroTransport(
+        const transport = await createTrysteroTransport(
           code,
           (kind) => {
             if (viewRef.current) return;
@@ -344,6 +355,10 @@ export function useMultiplayer() {
           },
           relayUrl,
         );
+        if (connectionAttemptRef.current !== attempt) {
+          transport.leave();
+          return;
+        }
         transportRef.current = transport;
         attachTransport(transport, false, playerName);
         joinTimerRef.current = setTimeout(() => {
@@ -356,7 +371,9 @@ export function useMultiplayer() {
           }
         }, 60000);
       } catch {
-        leaveToMenu(joinErrorMessages.network);
+        if (connectionAttemptRef.current === attempt) {
+          leaveToMenu(joinErrorMessages.network);
+        }
       }
     },
     [attachTransport, clearTimers, leaveToMenu],
@@ -391,6 +408,7 @@ export function useMultiplayer() {
 
   useEffect(
     () => () => {
+      connectionAttemptRef.current += 1;
       transportRef.current?.leave();
       clearTimers();
     },

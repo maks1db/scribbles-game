@@ -29,6 +29,35 @@ const publicRelayUrls = [
   'wss://nostr.oxtr.dev',
   'wss://relay.nostr.net',
 ];
+const relayProbeTimeoutMs = 5000;
+
+function probeRelay(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(url);
+    } catch {
+      resolve(false);
+      return;
+    }
+
+    let settled = false;
+    const finish = (available: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      socket.onopen = null;
+      socket.onerror = null;
+      socket.onclose = null;
+      socket.close();
+      resolve(available);
+    };
+    const timeout = setTimeout(() => finish(false), relayProbeTimeoutMs);
+    socket.onopen = () => finish(true);
+    socket.onerror = () => finish(false);
+    socket.onclose = () => finish(false);
+  });
+}
 
 export function normalizeCustomRelayUrl(value: string): string | null {
   const trimmed = value.trim();
@@ -50,14 +79,13 @@ export function normalizeCustomRelayUrl(value: string): string | null {
   }
 }
 
-export function createTrysteroTransport(
+export async function createTrysteroTransport(
   roomCode: string,
   onConnectionError: (kind: ConnectionErrorKind) => void,
   customRelayUrl = '',
-): GameTransport {
-  const relayUrls = customRelayUrl
-    ? [customRelayUrl, ...publicRelayUrls]
-    : [...publicRelayUrls];
+): Promise<GameTransport> {
+  const useCustomRelay = customRelayUrl ? await probeRelay(customRelayUrl) : false;
+  const relayUrls = useCustomRelay ? [customRelayUrl] : [...publicRelayUrls];
   const room = joinRoom(
     {
       appId: 'skorostnie-karakuli-web-v2',
